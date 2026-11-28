@@ -6,6 +6,18 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["--yes", "http-server@14.1.1", "public", "-p", "5050", "-c-1"],
       "port": 5050
+    },
+    {
+      "name": "excel",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "http-server@14.1.1", "../excel-ledger/public", "-p", "5080", "-c-1"],
+      "port": 5080
+    },
+    {
+      "name": "optimiser",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["--yes", "http-server@14.1.1", "../glass-optimiser", "-p", "5090", "-c-1"],
+      "port": 5090
     }
   ]
 }

@@ -265,6 +265,20 @@ td input.g{width:64px}
   <div class="dlg-f"><button id="lb-cancel">Cancel</button><button id="lb-ok" class="save">Print labels</button></div>
 </dialog>
 
+<dialog id="scr-dlg" style="width:min(520px,calc(100vw - 32px))">
+  <div class="card-h"><h2>CNC files (.SCR)</h2></div>
+  <div class="card-b">
+    <div class="row2">
+      <div class="field"><label for="scr-thick">Glass thickness (mm)</label><input id="scr-thick" type="number" min="0" step="0.5"></div>
+      <div class="field"><label for="scr-edge">Cut lines stop short of the sheet edge by (mm)</label><input id="scr-edge" type="number" min="0" step="0.5"></div>
+    </div>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="scr-flip"> Origin at the bottom-left corner (as Optima / AutoCAD); untick for top-left</label>
+    <p class="hint" id="scr-info" style="margin:10px 0 0"></p>
+    <p class="hint" style="margin:4px 0 0">One file per layout, sizes in mm: sheet size and count, each piece with its finished size, customer, mark (REM1) and site (REM2), then the cut lines.</p>
+  </div>
+  <div class="dlg-f"><button id="scr-cancel">Cancel</button><button id="scr-ok" class="save">Download</button></div>
+</dialog>
+
 <dialog id="proj-dlg" style="width:min(860px,calc(100vw - 32px))">
   <div class="card-h"><h2>Saved projects</h2><input id="pj-q" type="search" placeholder="Search name, customer, notes" style="font:13px 'IBM Plex Sans',sans-serif;padding:6px 9px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--ink);min-width:220px"></div>
   <div class="plist" id="pj-list"></div>
@@ -755,7 +769,7 @@ function renderResults(job, res, quiet){
   el.innerHTML = `
     <div class="res-h">
       <div><h2>Cutting plan${P ? ' · ' + esc(P.name) : ''}</h2><div class="hint">${P && P.customer ? esc(P.customer) + ' · ' : ''}${esc(when)} · sizes in ${state.unit === 'in' ? 'inches' : 'mm'} · trim X ${fmt(res.trimX)} / Y ${fmt(res.trimY)} mm · kerf ${fmt(res.kerf, res.kerf % 1 ? 1 : 0)} mm${anyGround ? ' · sizes shown are cut sizes, grinder included (finished sizes in the list)' : ''}</div></div>
-      <div class="tools no-print"><button id="r-save" class="save">Save project</button><button id="r-print">Print / PDF</button><button id="r-labels">Print labels</button><button id="r-xlsx">Download Excel</button></div>
+      <div class="tools no-print"><button id="r-save" class="save">Save project</button><button id="r-print">Print / PDF</button><button id="r-labels">Print labels</button><button id="r-xlsx">Download Excel</button><button id="r-scr" title="Cutting files for the CNC cutting table (.SCR, as Optima writes them)">CNC files (.SCR)</button></div>
     </div>
     <div class="kpis">
       <div class="kpi hi"><div class="l">Sheets needed</div><div class="v">${fmt(S.sheets)}</div><div class="s">${S.per.map(e => `${fmt(e.count)} × ${esc(size(e.w, e.h))}`).join(' · ')}</div></div>
@@ -776,6 +790,7 @@ function renderResults(job, res, quiet){
   $('#r-labels').onclick = () => openLabels(job, res);
   $('#r-save').onclick = () => openSave();
   $('#r-xlsx').onclick = () => exportXlsx(job, res);
+  $('#r-scr').onclick = () => openScr(job, res);
   if (!quiet) el.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
@@ -926,6 +941,84 @@ function printLabels(list, f){
   fr.onload = () => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (e) { alert('Could not open the print window: ' + e.message); } };
   fr.srcdoc = labelHtml(list, f); document.body.appendChild(fr);
 }
+
+// ---------- CNC cutting table files (.SCR, the script format Optima writes: one file per layout) ----------
+// LIMITS sheet w,h · COUNTS sheets · #THICKNESS · #PER yield · per piece #RECT x1,y1 x2,y2 ±item, #REM size customer,
+// #GRINDING, #REM1-#REM20 · then the cuts as LINE x1,y1 x2,y2. All in mm, origin bottom-left (y up), lines that
+// reach the sheet edge stop short of it by the edge clearance. CRLF line ends, plain ASCII.
+const scrOpts = () => ({thick: 5, edge: 3, flip: true, ...(state.scr || {})});
+const ascii = t => String(t ?? '').replace(/[\r\n\t]+/g, ' ').normalize('NFKD').replace(/[^\x20-\x7E]/g, '').trim();
+const n3 = v => (Math.round(v * 1000) / 1000).toFixed(3);
+const nR = v => { const r = Math.round(v * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1); };
+function scrText(p, job, res, o){
+  const W = p.sheetW, H = p.sheetH, TX = res.trimX, TY = res.trimY;
+  const Y = y => o.flip ? H - y : y;   // our drawings run top-down; the cutting table's y runs up
+  const out = [`LIMITS 0,0 ${nR(W)},${nR(H)}`, `COUNTS ${p.count}`, 'ZOOMA', `#THICKNESS ${nR(o.thick)}`, `#PER ${(p.yield).toFixed(3)}`];
+  const rows = p.rows ? p.rows[0] : [];
+  p.placed.forEach((r, i) => {
+    const x1 = TX + r.x, x2 = x1 + r.w, ya = Y(TY + r.y), yb = Y(TY + r.y + r.h);
+    const pn = job.panels[rows[i]] || {}, t = res.types[r.t];
+    const item = rows[i] >= 0 ? rows[i] + 1 : r.t + 1;
+    const fw = pn.w ?? t.dw ?? t.w, fh = pn.h ?? t.dh ?? t.h, g = Math.max(+pn.gx || 0, +pn.gy || 0);
+    out.push(`#RECT ${nR(x1)},${nR(Math.min(ya, yb))} ${nR(x2)},${nR(Math.max(ya, yb))} +${item}`,
+      `#REM ${n3(fw)}*${n3(fh)} ${ascii(pn.cust)}`.trimEnd(), `#GRINDING ${g.toFixed(1)}`,
+      ...Array.from({length: 20}, (_, k) => `#REM${k + 1} ${k === 0 ? ascii(pn.mark) : k === 1 ? ascii(pn.site) : ''}`));
+  });
+  // cuts: the trim cuts first, then the layout's, each drawn from the end nearer the last one
+  const segs = [];
+  if (TY > 0) segs.push([0, TY, W, TY], [0, H - TY, W, H - TY]);
+  if (TX > 0) segs.push([TX, TY, TX, H - TY], [W - TX, TY, W - TX, H - TY]);
+  for (const [a, b, c, d] of p.cuts || []) segs.push([TX + a, TY + b, TX + c, TY + d]);
+  const e = o.edge, inX = v => v <= 1e-6 ? e : v >= W - 1e-6 ? W - e : v, inY = v => v <= 1e-6 ? e : v >= H - 1e-6 ? H - e : v;
+  let at = [0, 0];
+  for (const [a, b, c, d] of segs) {
+    let s = [inX(a), Y(inY(b))], f = [inX(c), Y(inY(d))];
+    if (Math.hypot(f[0] - at[0], f[1] - at[1]) < Math.hypot(s[0] - at[0], s[1] - at[1])) [s, f] = [f, s];
+    out.push(`LINE ${n3(s[0])},${n3(s[1])} ${n3(f[0])},${n3(f[1])}`); at = f;
+  }
+  return out.join('\r\n') + '\r\n';
+}
+// a plain (stored, uncompressed) zip of text files
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipFiles(files){
+  const enc = new TextEncoder(), parts = [], dir = []; let off = 0;
+  const d = new Date(), dt = ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)), dd = (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate());
+  for (const f of files) {
+    const name = enc.encode(f.name), data = enc.encode(f.text), crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(10, dt, true); h.setUint16(12, dd, true);
+    h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+    const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(12, dt, true); c.setUint16(14, dd, true);
+    c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    parts.push(h.buffer, name, data); dir.push(c.buffer, name); off += 30 + name.length + data.length;
+  }
+  const size = dir.reduce((a, x) => a + (x.byteLength ?? x.length), 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, size, true); end.setUint32(16, off, true);
+  return new Blob([...parts, ...dir, end.buffer], {type: 'application/zip'});
+}
+function downloadBlob(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+let scrCtx = null;
+function openScr(job, res){
+  if (!res.patterns.length) return;
+  const o = scrOpts(); scrCtx = {job, res};
+  $('#scr-thick').value = o.thick; $('#scr-edge').value = o.edge; $('#scr-flip').checked = !!o.flip;
+  const n = res.patterns.length;
+  $('#scr-info').textContent = n === 1 ? 'One layout: SHEET001.SCR.' : `${n} layouts: SHEET001.SCR to SHEET${String(n).padStart(3, '0')}.SCR, in one zip file.`;
+  $('#scr-dlg').showModal();
+}
+$('#scr-cancel').onclick = () => $('#scr-dlg').close();
+$('#scr-ok').onclick = () => {
+  const o = {thick: num($('#scr-thick').value) || 0, edge: Math.max(0, num($('#scr-edge').value) || 0), flip: $('#scr-flip').checked};
+  state.scr = o; save(); $('#scr-dlg').close();
+  const {job, res} = scrCtx, P = curProject();
+  const files = res.patterns.map((p, i) => ({name: `SHEET${String(i + 1).padStart(3, '0')}.SCR`, text: scrText(p, job, res, o)}));
+  const base = 'cnc-' + (P ? P.name.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) + '-' : '') + new Date().toISOString().slice(0, 10);
+  if (files.length === 1) downloadBlob(new Blob([files[0].text], {type: 'text/plain'}), files[0].name);
+  else downloadBlob(zipFiles(files), base + '.zip');
+};
 
 // ---------- projects: everything entered plus the cutting plan ----------
 // In a ledger app the ledger keeps them in its database for the company (window.parent.optimiserStore, same site);

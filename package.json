@@ -1,0 +1,24 @@
+{
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  },
+  "name": "alfa-ledger",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://mohzarsi96@github.com/mohzarsi96/alfa-ledger.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/mohzarsi96/alfa-ledger/issues"
+  },
+  "homepage": "https://github.com/mohzarsi96/alfa-ledger#readme"
+}

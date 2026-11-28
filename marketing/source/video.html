@@ -1,0 +1,278 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Glass Optimiser by SR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=block" rel="stylesheet">
+<style>
+:root{--navy:#0E1721;--navy2:#15212E;--ink:#14202E;--accent:#1F5F8B;--sky:#5AA3D6;--amber:#F59E0B;--paper:#F4F6F8;--cut:#B4232A}
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;background:#000}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:"IBM Plex Sans",sans-serif;color:#fff}
+.scene{position:absolute;inset:0;opacity:0}
+.abs{position:absolute}
+.serif{font-family:Fraunces,Georgia,serif}
+.c{left:0;right:0;text-align:center}
+/* browser frame for real screens */
+.frame{position:absolute;border-radius:18px;overflow:hidden;background:#fff;box-shadow:0 40px 120px rgba(0,0,0,.55),0 0 0 1px rgba(255,255,255,.08)}
+.frame .bar{height:44px;background:#E9EDF1;display:flex;align-items:center;gap:9px;padding:0 18px}
+.frame .bar i{width:13px;height:13px;border-radius:50%;background:#C9D1DA;display:block}
+.frame .bar b{margin-left:18px;flex:1;height:26px;border-radius:7px;background:#fff;color:#526173;font:500 14px "IBM Plex Sans";display:flex;align-items:center;padding:0 14px}
+.frame .shot{position:relative;overflow:hidden}
+.frame img{position:absolute;left:0;top:0;transform-origin:0 0}
+.chip{position:absolute;padding:16px 26px;border-radius:14px;background:rgba(14,23,33,.92);border:1px solid rgba(90,163,214,.45);font:500 30px "IBM Plex Sans";color:#fff;box-shadow:0 20px 50px rgba(0,0,0,.35);white-space:nowrap}
+.chip em{font-style:normal;color:var(--amber)}
+.tile{position:absolute;width:520px;height:250px;border-radius:22px;background:var(--navy2);border:1px solid #26364A;padding:34px 36px}
+.tile .ic{width:58px;height:58px;border-radius:14px;background:rgba(245,158,11,.14);display:flex;align-items:center;justify-content:center;margin-bottom:20px}
+.tile h3{font:600 32px "IBM Plex Sans";margin-bottom:10px}
+.tile p{font:400 23px/1.4 "IBM Plex Sans";color:#9FB0C2}
+.kpi{position:absolute;width:400px;height:230px;border-radius:22px;background:#fff;color:var(--ink);padding:30px 34px;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.kpi .l{font:500 24px "IBM Plex Sans";color:#526173}
+.kpi .v{font:600 84px "IBM Plex Sans";letter-spacing:-.02em;color:var(--accent);margin-top:6px}
+.kpi .s{font:400 22px "IBM Plex Sans";color:#8794A4}
+</style></head>
+<body><div id="stage">
+
+<!-- 1 logo intro -->
+<div class="scene" id="s1" style="background:#fff">
+  <div id="s1lock" class="abs" style="left:0;right:0;top:170px;height:640px;display:flex;align-items:center;justify-content:center;gap:90px">
+    <img id="s1logo" src="logo-crop.png" style="width:440px">
+    <div id="s1x" style="font:300 120px 'IBM Plex Sans';color:#9AA6B2;line-height:1">×</div>
+    <img id="s1nw" src="nashwave.png" style="width:780px">
+  </div>
+  <div id="s1p" class="abs c serif" style="top:900px;font-size:40px;color:#14202E;letter-spacing:.35em">PRESENT</div>
+</div>
+
+<!-- 2 problem -->
+<div class="scene" id="s2" style="background:radial-gradient(1200px 800px at 70% 40%,#1B3347,#0E1721)">
+  <div id="s2a" class="abs serif" style="left:150px;top:300px;font-size:76px;line-height:1.15;width:900px">Every glass sheet<br>has a price.</div>
+  <div id="s2b" class="abs" style="left:150px;top:560px;font-size:40px;line-height:1.4;color:#9FB0C2;width:820px">Every offcut that goes in the bin<br>is <span style="color:#F07A72">profit thrown away</span>.</div>
+  <svg id="s2svg" class="abs" style="left:1130px;top:150px" width="640" height="780" viewBox="0 0 640 780"></svg>
+</div>
+
+<!-- 3 title -->
+<div class="scene" id="s3" style="background:radial-gradient(1400px 900px at 50% 45%,#1F5F8B,#0E1721)">
+  <div id="s3k" class="abs c" style="top:300px;font:600 28px 'IBM Plex Sans';letter-spacing:.4em;color:var(--amber)">INTRODUCING</div>
+  <div id="s3t" class="abs c serif" style="top:360px;font-size:150px;font-weight:600;letter-spacing:-.02em">Glass Optimiser</div>
+  <div id="s3s" class="abs c" style="top:600px;font-size:44px;color:#BFE0F7">Smart cutting plans for glass sheets, in seconds.</div>
+  <div id="s3line" class="abs" style="top:570px;left:760px;height:3px;width:400px;background:var(--amber);transform-origin:50% 50%"></div>
+</div>
+
+<!-- 4 real screens -->
+<div class="scene" id="s4" style="background:linear-gradient(160deg,#15212E,#0E1721)">
+  <div id="s4h" class="abs" style="left:110px;top:70px;font:600 46px 'IBM Plex Sans'">Enter panels. Pick your sheets. <span style="color:var(--amber)">Optimise.</span></div>
+  <div class="frame" id="s4f" style="left:110px;top:160px;width:1700px;height:880px">
+    <div class="bar"><i></i><i></i><i></i><b>Glass Optimiser</b></div>
+    <div class="shot" style="height:836px"><img id="s4a" src="cap/input.png"><img id="s4b" src="cap/running.png" style="opacity:0"></div>
+  </div>
+  <div class="chip" id="c1" style="left:150px;top:820px">Paste from <em>Excel</em> or upload a file</div>
+  <div class="chip" id="c2" style="left:1080px;top:300px">Any stock sheet sizes</div>
+  <div class="chip" id="c3" style="left:1040px;top:520px">Edge trim · saw kerf · <em>grinder allowance</em></div>
+  <div class="chip" id="c4" style="left:1060px;top:260px"><em>Auto</em> search: stops when no better plan is coming</div>
+</div>
+
+<!-- 5 animated real pattern -->
+<div class="scene" id="s5" style="background:radial-gradient(1200px 900px at 30% 50%,#1B3347,#0E1721)">
+  <svg id="s5svg" class="abs" style="left:170px;top:80px" width="560" height="920"></svg>
+  <div id="s5txt" class="abs" style="left:900px;top:250px;width:900px">
+    <div id="s5k" style="font:600 26px 'IBM Plex Sans';letter-spacing:.3em;color:var(--amber)">REAL PLAN · 2,140 × 3,660 SHEET</div>
+    <div id="s5t" class="serif" style="font-size:72px;line-height:1.12;margin-top:22px">Every cut runs<br>edge to edge.</div>
+    <div id="s5s" style="font-size:34px;line-height:1.45;color:#9FB0C2;margin-top:26px">Ready for the cutting table: panels marked,<br>cut lines drawn, leftovers kept whole.</div>
+    <div id="s5y" style="margin-top:46px;font:600 30px 'IBM Plex Sans';color:#BFE0F7">Sheet yield <span id="s5yv" style="font-size:96px;color:#fff;margin-left:14px">0.0%</span></div>
+  </div>
+</div>
+
+<!-- 6 results -->
+<div class="scene" id="s6" style="background:linear-gradient(160deg,#15212E,#0E1721)">
+  <div class="frame" id="s6f" style="left:110px;top:110px;width:1700px;height:860px">
+    <div class="bar"><i></i><i></i><i></i><b>Glass Optimiser · Cutting plan</b></div>
+    <div class="shot" style="height:816px"><img id="s6a" src="cap/results-light.png"></div>
+  </div>
+  <div id="s6dim" class="abs" style="inset:0;background:rgba(14,23,33,.82);opacity:0"></div>
+  <div id="s6h" class="abs c" style="top:150px;font:600 30px 'IBM Plex Sans';letter-spacing:.3em;color:var(--amber)">ONE REAL JOB · 132 WINDOW PANELS · 52 SIZES</div>
+  <div class="kpi" id="k1" style="left:270px;top:280px"><div class="l">Sheets needed</div><div class="v" id="k1v">0</div><div class="s">2,140 × 3,660</div></div>
+  <div class="kpi" id="k2" style="left:760px;top:280px"><div class="l">Yield</div><div class="v" id="k2v">0%</div><div class="s">waste only 6.6 SQM</div></div>
+  <div class="kpi" id="k3" style="left:1250px;top:280px"><div class="l">Panels placed</div><div class="v" id="k3v">0</div><div class="s">of 132 pcs</div></div>
+  <div id="s6q" class="abs c" style="top:610px"><span style="display:inline-block;padding:22px 36px;border-radius:16px;background:rgba(30,138,90,.18);border:1px solid #5FCB98;font:500 36px 'IBM Plex Sans';color:#DDF1E6">✓ &nbsp;Auto stopped: <b>this is the fewest sheets possible.</b></span></div>
+  <div id="s6n" class="abs c" style="top:740px;font-size:30px;color:#9FB0C2">Done in about 4 seconds: no plan can use fewer sheets, so Auto stops.</div>
+</div>
+
+<!-- 7 features -->
+<div class="scene" id="s7" style="background:#0E1721">
+  <div id="s7h" class="abs c serif" style="top:80px;font-size:66px">Built for the glass shop floor</div>
+  <div id="tiles"></div>
+</div>
+
+<!-- 8 outro -->
+<div class="scene" id="s8" style="background:#fff;color:#14202E">
+  <div id="s8lock" class="abs" style="left:0;right:0;top:40px;height:360px;display:flex;align-items:center;justify-content:center;gap:60px">
+    <img id="s8logo" src="logo-crop.png" style="width:270px">
+    <div id="s8x" style="font:300 80px 'IBM Plex Sans';color:#9AA6B2;line-height:1">×</div>
+    <img id="s8nw" src="nashwave.png" style="width:500px">
+  </div>
+  <div id="s8t" class="abs c serif" style="top:420px;font-size:84px;font-weight:600;color:#123B5A">Glass Optimiser</div>
+  <div id="s8s" class="abs c" style="top:545px;font-size:34px;color:#526173">Less waste. Fewer sheets. Plans in seconds.</div>
+  <div id="s8c" class="abs c" style="top:640px">
+    <div style="font:600 24px 'IBM Plex Sans';letter-spacing:.3em;color:#B7791F">FOR INQUIRIES</div>
+    <div style="display:inline-flex;gap:56px;margin-top:22px;padding:26px 48px;border-radius:20px;background:#F4F6F8;border:1px solid #D8DFE7;font:500 40px 'IBM Plex Sans';color:#14202E">
+      <span>✉&nbsp; sales@essarsons.in</span><span>☎&nbsp; +91 8369882427</span></div>
+  </div>
+  <div id="s8m" class="abs c" style="top:930px;font:500 28px 'IBM Plex Sans';letter-spacing:.12em;color:#14202E">NASHWAVE × SR™<span class="sep"> &nbsp;·&nbsp; </span><span class="dev">DEVELOPED AND MARKETED BY SR™</span></div>
+</div>
+
+</div>
+<style id="vcss" media="not all">
+html,body,#stage{width:1080px!important;height:1920px!important}
+#s1lock{flex-direction:column;top:380px!important;height:1000px!important;gap:40px!important}
+#s1logo{width:560px!important}
+#s1nw{width:840px!important}
+#s1p{top:1400px!important}
+#s2a{left:90px!important;top:190px!important;font-size:88px!important;width:920px!important}
+#s2b{left:90px!important;top:460px!important;font-size:46px!important;width:920px!important}
+#s2svg{left:220px!important;top:860px!important}
+#s3k{top:620px!important}
+#s3t{top:680px!important;font-size:132px!important;line-height:1.05}
+#s3line{top:1100px!important;left:340px!important;width:400px!important}
+#s3s{top:1140px!important;left:90px!important;right:90px!important;font-size:48px!important}
+#s4h{left:70px!important;top:110px!important;width:940px!important;font-size:60px!important;line-height:1.2}
+#s4f{left:40px!important;top:330px!important;width:1000px!important;height:1520px!important}
+#s4f .shot{height:1476px!important}
+.chip{font-size:34px!important}
+#c1{left:70px!important;top:1420px!important} #c2{left:70px!important;top:1540px!important} #c3{left:70px!important;top:1660px!important}
+#c4{left:70px!important;top:380px!important;white-space:normal!important;width:940px}
+#s5svg{left:260px!important;top:90px!important}
+#s5txt{left:90px!important;top:1060px!important;width:900px!important}
+#s5k{font-size:24px!important;letter-spacing:.2em!important}
+#s5t{font-size:76px!important}
+#s6f{left:40px!important;top:200px!important;width:1000px!important;height:1520px!important}
+#s6f .shot{height:1476px!important}
+#s6h{top:240px!important;left:60px!important;right:60px!important;font-size:28px!important;letter-spacing:.14em!important;line-height:1.6}
+#k1,#k2,#k3{left:140px!important;width:800px!important;height:220px!important}
+#k1{top:400px!important} #k2{top:650px!important} #k3{top:900px!important}
+#s6q{top:1190px!important;left:60px!important;right:60px!important}
+#s6q span{font-size:36px!important;line-height:1.4}
+#s6n{top:1420px!important;left:90px!important;right:90px!important;font-size:34px!important;line-height:1.4}
+#s7h{top:130px!important;left:60px!important;right:60px!important;font-size:76px!important;line-height:1.15}
+.tile{width:460px!important;height:370px!important}
+.tile h3{font-size:36px!important}.tile p{font-size:27px!important}
+#s8lock{flex-direction:column;top:60px!important;height:640px!important;gap:24px!important}
+#s8logo{width:330px!important}
+#s8x{font-size:70px!important}
+#s8nw{width:620px!important}
+#s8m .sep{display:none}#s8m .dev{display:block}
+#s8t{top:760px!important;font-size:104px!important}
+#s8s{top:910px!important;left:90px!important;right:90px!important;font-size:40px!important}
+#s8c{top:1070px!important}
+#s8c > div:last-child{flex-direction:column;gap:22px!important;font-size:48px!important;padding:34px 56px!important}
+#s8m{top:1600px!important;left:60px!important;right:60px!important;font-size:30px!important;line-height:1.7}
+</style>
+<script>
+const V = new URLSearchParams(location.search).has('v');   // 9:16 vertical layout
+if (V) document.getElementById('vcss').media = 'all';
+const RES = __RES__;
+const $ = id => document.getElementById(id);
+const cl = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = x => { x = cl(x); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
+const out = x => 1 - Math.pow(1 - cl(x), 3);
+const ramp = (t, a, b) => cl((t - a) / (b - a));
+// scene windows [start, end]; 0.6 s crossfades
+const S = {s1: [0, 4.6], s2: [4.6, 10.4], s3: [10.4, 15.6], s4: [15.6, 24.4], s5: [24.4, 33.4], s6: [33.4, 40.6], s7: [40.6, 47], s8: [47, 56]};
+const DUR = 56, XF = 0.6;
+const vis = (t, [a, b]) => a === 0 ? (t < b ? 1 : 1 - ramp(t, b, b + XF)) : t < a ? 0 : t < b ? ramp(t, a, a + XF) : 1 - ramp(t, b, b + XF);
+const inUp = (el, t, a, d = 0.8, dy = 40) => { const k = out(ramp(t, a, a + d)); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * dy}px)`; };
+
+// scene 2: a sheet cut badly (scattered pieces, waste in red)
+(() => {
+  const svg = $('s2svg'), W = 640, H = 780;
+  const pcs = [[20, 20, 250, 300], [290, 20, 200, 220], [20, 340, 300, 200], [340, 260, 170, 330], [20, 560, 220, 200]];
+  let h = `<rect x="2" y="2" width="${W - 4}" height="${H - 4}" rx="4" fill="#F07A72" fill-opacity=".28" stroke="#F07A72" stroke-width="3" stroke-dasharray="14 10"/>`;
+  pcs.forEach(([x, y, w, hh], i) => { h += `<rect class="bp" data-i="${i}" x="${x}" y="${y}" width="${w}" height="${hh}" rx="3" fill="#DCEAF4" stroke="#5AA3D6" stroke-width="3"/>`; });
+  h += `<text id="s2w" x="455" y="705" text-anchor="middle" font-family="IBM Plex Sans" font-weight="600" font-size="44" fill="#F07A72">44% waste</text>`;
+  svg.innerHTML = h;
+})();
+
+// scene 5: the real pattern
+const PAT = RES.patterns[0];
+const HUES = [210, 32, 145, 275, 5, 180, 60, 320, 100, 240, 20, 160];
+(() => {
+  const svg = $('s5svg'), sc = Math.min(520 / PAT.sheetW, 880 / PAT.sheetH), ox = 20, oy = 20;
+  const X = v => ox + v * sc, Y = v => oy + v * sc;
+  let h = `<rect x="${X(0)}" y="${Y(0)}" width="${PAT.sheetW * sc}" height="${PAT.sheetH * sc}" fill="#223244" stroke="#9FB0C2" stroke-width="2"/>`;
+  const types = [...new Set(PAT.placed.map(p => p.t))];
+  PAT.placed.forEach((p, i) => {
+    const hue = HUES[types.indexOf(p.t) % HUES.length], w = p.w * sc, hh = p.h * sc, cx = X(p.x) + w / 2, cy = Y(p.y) + hh / 2;
+    const lbl = `${p.w} × ${p.h}`, rot = hh > w * 1.4, fs = Math.min(26, (rot ? hh : w) / lbl.length * 1.7);
+    h += `<g class="pp" data-i="${i}" data-cx="${cx}" data-cy="${cy}"><rect x="${X(p.x)}" y="${Y(p.y)}" width="${w}" height="${hh}" fill="hsl(${hue} 55% 80%)"/>
+      <text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle" font-family="IBM Plex Sans" font-weight="600" font-size="${fs}" fill="#14202E" ${rot ? `transform="rotate(-90 ${cx} ${cy})"` : ''}>${lbl}</text></g>`;
+  });
+  PAT.cuts.forEach((c, i) => { const [x1, y1, x2, y2] = c; h += `<line class="cl" data-i="${i}" x1="${X(x1)}" y1="${Y(y1)}" x2="${X(x2)}" y2="${Y(y2)}" stroke="#FF6B5E" stroke-width="3" stroke-linecap="round"/>`; });
+  svg.innerHTML = h;
+  svg.querySelectorAll('.cl').forEach(l => { const len = Math.hypot(l.x2.baseVal.value - l.x1.baseVal.value, l.y2.baseVal.value - l.y1.baseVal.value); l.dataset.len = len; l.style.strokeDasharray = len; });
+})();
+
+// scene 7 tiles
+const ICON = d => `<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const TILES = [
+  ['Auto search time', 'Quick for simple jobs, longer for big mixed ones. Stops by itself.', '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'],
+  ['mm or inches', 'Work in either; inches shown to 1/16".', '<path d="M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2"/>'],
+  ['Trim, kerf & grinder', 'Edge trim, saw kerf and per-panel grinding allowance built in.', '<path d="M6 3v18M18 3v18M3 6h18M3 18h18"/>'],
+  ['Offcuts kept whole', 'Leftovers stay in one piece; usable offcuts are labelled.', '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 14h11V3"/>'],
+  ['Print, PDF & Excel', 'Hand the cutting plan straight to the shop floor.', '<path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M8 14h8v7H8z"/>'],
+  ['Saved projects', 'Save a plan with its customer and reopen it any time.', '<path d="M5 3h11l3 3v15H5zM8 3v6h8V3M8 21v-7h8v7"/>'],
+];
+$('tiles').innerHTML = TILES.map(([h, p, d], i) => `<div class="tile" id="t${i}" style="left:${V ? 60 + (i % 2) * 500 : 150 + (i % 3) * 560}px;top:${V ? 470 + Math.floor(i / 2) * 410 : 290 + Math.floor(i / 3) * 310}px"><div class="ic">${ICON(d)}</div><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+function render(t){
+  for (const k in S) $(k).style.opacity = vis(t, S[k]);
+  // 1
+  { [['s1logo', 0.2], ['s1x', 0.9], ['s1nw', 1.2]].forEach(([id, s]) => { const k = out(ramp(t, s, s + 1.2)); $(id).style.opacity = k; $(id).style.transform = `scale(${0.92 + 0.08 * k})`; $(id).style.filter = `blur(${(1 - k) * 8}px)`; });
+    $('s1p').style.opacity = out(ramp(t, 2.1, 3)); $('s1p').style.letterSpacing = (0.6 - 0.25 * out(ramp(t, 2.1, 3.6))) + 'em'; }
+  // 2
+  { const a = S.s2[0]; inUp($('s2a'), t, a + 0.4); inUp($('s2b'), t, a + 1.8);
+    document.querySelectorAll('.bp').forEach((r, i) => { const k = out(ramp(t, a + 0.6 + i * 0.25, a + 1.2 + i * 0.25)); r.style.opacity = k; r.style.transform = `translateY(${(1 - k) * -30}px)`; });
+    $('s2w').style.opacity = out(ramp(t, a + 2.6, a + 3.2)); }
+  // 3
+  { const a = S.s3[0]; inUp($('s3k'), t, a + 0.3, 0.7, 20);
+    const k = out(ramp(t, a + 0.5, a + 1.6)); $('s3t').style.opacity = k; $('s3t').style.transform = `scale(${0.94 + 0.06 * k})`; $('s3t').style.letterSpacing = (-0.02 + 0.03 * (1 - k)) + 'em';
+    $('s3line').style.transform = `scaleX(${out(ramp(t, a + 1.3, a + 2.2))})`; inUp($('s3s'), t, a + 1.7, 0.8, 24); }
+  // 4: input screen, zoom to the panel table, then the running screen with the Auto status
+  { const a = S.s4[0], f = $('s4f'), A = $('s4a'), B = $('s4b');
+    f.style.transform = `translateY(${(1 - out(ramp(t, a, a + 1))) * 60}px)`; inUp($('s4h'), t, a + 0.2, 0.7, 20);
+    const base = 1700 / 3840;   // screenshots are 3840 wide
+    const z1 = ease(ramp(t, a + 1.2, a + 4.2)), s1 = base * (1 + 0.25 * z1);
+    A.style.transform = V ? `translate(${-440 - z1 * 120}px,${-z1 * 60}px) scale(${0.68 + 0.12 * z1})` : `translate(${-z1 * 60}px,${-z1 * 40}px) scale(${s1})`;
+    // the running screen starts exactly where the input screen ended (same zoom), then zooms in on the Auto status
+    const sw = ramp(t, a + 4.6, a + 4.95); B.style.opacity = sw; A.style.opacity = 1 - ramp(t, a + 4.95, a + 5.1);
+    const z2 = ease(ramp(t, a + 5.2, a + 7.4)), s2 = base * (1.25 + 0.35 * z2);
+    B.style.transform = V ? `translate(${-560 - z2 * 1625}px,${-60 - z2 * 536}px) scale(${0.8 + 0.15 * z2})` : `translate(${-60 - z2 * 960}px,${-40 - z2 * 560}px) scale(${s2})`;
+    [['c1', a + 1.6, a + 4.4], ['c2', a + 2.4, a + 4.4], ['c3', a + 3.2, a + 4.4], ['c4', a + 5.6, a + 9]].forEach(([id, s, e]) => {
+      const el = $(id), k = out(ramp(t, s, s + 0.5)) * (1 - ramp(t, e, e + 0.3)); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * 20}px) scale(${0.96 + 0.04 * k})`; }); }
+  // 5: pieces drop in, then the cuts draw, yield counts up
+  { const a = S.s5[0];
+    inUp($('s5k'), t, a + 0.3, 0.6, 20); inUp($('s5t'), t, a + 0.6); inUp($('s5s'), t, a + 1.2); inUp($('s5y'), t, a + 1.8);
+    const n = PAT.placed.length;
+    document.querySelectorAll('.pp').forEach(g => { const i = +g.dataset.i, s = a + 0.8 + i * 0.32, k = out(ramp(t, s, s + 0.45));
+      g.style.opacity = k; g.style.transform = `translate(0,${(1 - k) * -26}px)`; });
+    const cutStart = a + 0.8 + n * 0.32 + 0.3;
+    document.querySelectorAll('.cl').forEach(l => { const i = +l.dataset.i, s = cutStart + i * 0.16, k = ramp(t, s, s + 0.35); l.style.strokeDashoffset = (1 - k) * l.dataset.len; l.style.opacity = k > 0 ? 1 : 0; });
+    const y = PAT.yield * 100 * out(ramp(t, a + 1.0, a + 0.8 + n * 0.32)); $('s5yv').textContent = y.toFixed(1) + '%'; }
+  // 6: the results screen, then the numbers
+  { const a = S.s6[0], A = $('s6a'), base = 1700 / 3840;
+    const z = ease(ramp(t, a, a + 2.4)); A.style.transform = V ? `translate(-270px,${-z * 30}px) scale(${0.42 * (1 + 0.08 * z)})` : `translate(0,${-z * 30}px) scale(${base * (1 + 0.08 * z)})`;
+    const d = out(ramp(t, a + 1.8, a + 2.4)); $('s6dim').style.opacity = d; $('s6f').style.filter = `blur(${d * 7}px)`;
+    inUp($('s6h'), t, a + 2.1, 0.6, 20);
+    [['k1', 16, v => Math.round(v)], ['k2', 94.7, v => v.toFixed(1) + '%'], ['k3', 132, v => Math.round(v)]].forEach(([id, to, f], i) => {
+      const s = a + 2.3 + i * 0.25; inUp($(id), t, s, 0.6, 30); $(id + 'v').textContent = f(to * out(ramp(t, s + 0.2, s + 1.4))); });
+    inUp($('s6q'), t, a + 3.8, 0.6, 20); inUp($('s6n'), t, a + 4.4, 0.6, 16); }
+  // 7
+  { const a = S.s7[0]; inUp($('s7h'), t, a + 0.2, 0.7, 24);
+    TILES.forEach((_, i) => { const el = $('t' + i), s = a + 0.6 + i * 0.22, k = out(ramp(t, s, s + 0.6)); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * 40}px) scale(${0.97 + 0.03 * k})`; }); }
+  // 8
+  { const a = S.s8[0], k = out(ramp(t, a + 0.3, a + 1.6)); $('s8lock').style.opacity = k; $('s8lock').style.transform = `scale(${0.94 + 0.06 * k})`;
+    inUp($('s8t'), t, a + 1.2, 0.8, 24); inUp($('s8s'), t, a + 1.8, 0.8, 20); inUp($('s8c'), t, a + 2.6, 0.8, 24); inUp($('s8m'), t, a + 3.4, 0.8, 16);
+    $('stage').style.opacity = 1 - ramp(t, DUR - 0.8, DUR); }
+}
+window.DUR = DUR; window.render = render;
+const q = new URLSearchParams(location.search);
+if (q.has('play')) { const t0 = performance.now(); const loop = () => { const t = ((performance.now() - t0) / 1000) % DUR; render(t); requestAnimationFrame(loop); }; loop(); }
+else render(+q.get('t') || 0);
+</script>
+</body></html>
