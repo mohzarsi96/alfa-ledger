@@ -386,6 +386,36 @@ function optimise(job, progress){
   }
 
   const better = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i] - 1e-6) return true; if (a[i] > b[i] + 1e-6) return false; } return false; };
+  /* Reusable offcuts: leftovers of at least offcutMin (default 9 x 12 in, the size the app labels), as the finished
+     layout cuts them (recut below). On the same panels left over and the same sheet area, the plan with more reusable
+     offcut area wins, then the one with the biggest single offcut; only then the rest of the key. Worked out only on
+     such ties, and once per sheet layout. */
+  const OFF_MIN = (() => { const m = job.offcutMin, a = m ? Math.min(+m.w, +m.h) : 228.6, b = m ? Math.max(+m.w, +m.h) : 304.8;
+    return a > 0 && b > 0 ? [a, b] : [228.6, 304.8]; })();
+  const reusable = o => Math.min(o.w, o.h) >= OFF_MIN[0] - EPS && Math.max(o.w, o.h) >= OFF_MIN[1] - EPS;
+  const leftMemo = new WeakMap();   // placed array -> Map(stock -> {rc, offs})
+  const leftovers = p => {
+    const s = stocks.find(x => x.i === p.stock);
+    let m = leftMemo.get(p.placed); if (!m) { m = new Map(); leftMemo.set(p.placed, m); }
+    let o = m.get(s.i);
+    if (!o) { const rc = recut(p.placed, s.W, s.H); o = {rc, offs: (rc ? rc.offcuts : p.free.concat(p.scrap || [])).filter(r => r.w > EPS && r.h > EPS)}; m.set(s.i, o); }
+    return o;
+  };
+  const reuseOf = r => {
+    if (!r.reuse) {
+      let total = 0, big = 0;
+      for (const p of r.patterns) for (const o of leftovers(p).offs) if (reusable(o)) { total += p.count * o.w * o.h; big = Math.max(big, o.w * o.h); }
+      r.reuse = [total, big];
+    }
+    return r.reuse;
+  };
+  // is plan a better than plan b: panels left over, sheet area, then reusable offcuts (total, biggest), then the rest
+  const wins = (a, b) => {
+    for (let i = 0; i < 2; i++) { if (a.key[i] < b.key[i] - 1e-6) return true; if (a.key[i] > b.key[i] + 1e-6) return false; }
+    const ra = reuseOf(a), rb = reuseOf(b);
+    for (let i = 0; i < 2; i++) { if (ra[i] > rb[i] + 1) return true; if (ra[i] < rb[i] - 1) return false; }   // mm²
+    return better(a.key.slice(2), b.key.slice(2));
+  };
 
   // strategies
   const SORTS = {
@@ -406,6 +436,10 @@ function optimise(job, progress){
 
   // the best plan so far goes out with the progress (at most once a second) so the page can stop early and keep it
   let bestRun = null, bestStrat = null, runs = 0, improvedAt = 0, sheetsAt = 0, sheetsRuns = 0, dirty = false, lastSnap = 0;
+  /* work: plans tried plus drain steps, the same on every computer. Auto also waits AUTO_W of it after the last better plan
+     (a tidier remnant included) before it stops, so a slower computer goes as far along the same path before it stops. */
+  const AUTO_W = job.autoW ?? 1500;
+  let work = 0, workAt = 0;
   const atBound = () => bestRun && !bestRun.key[0] && bestRun.key[1] <= LB * (1 + 1e-9) + EPS;
   // when Auto would stop if nothing better turns up
   const stopAt = () => !AUTO ? limit : Math.min(limit, atBound() ? improvedAt + 1000
@@ -414,16 +448,16 @@ function optimise(job, progress){
   const over = () => {
     const t = Date.now() - t0;
     if (t >= limit) { stopReason = AUTO ? 'cap' : 'time'; return true; }
-    if (AUTO && bestRun && t >= stopAt() && (atBound() || runs - sheetsRuns >= AUTO_R)) { stopReason = atBound() ? 'best' : 'settled'; return true; }
+    if (AUTO && bestRun && t >= stopAt() && work - workAt >= AUTO_W && (atBound() || runs - sheetsRuns >= AUTO_R)) { stopReason = atBound() ? 'best' : 'settled'; return true; }
     return false;
   };
   const consider = (r, st) => {
     if (!r) return;
-    runs++;
-    if (!bestRun || better(r.key, bestRun.key)) {
+    runs++; work++;
+    if (!bestRun || wins(r, bestRun)) {
       if (!bestRun || r.key[0] !== bestRun.key[0] || Math.abs(r.key[1] - bestRun.key[1]) > EPS) { sheetsAt = Date.now() - t0; sheetsRuns = runs; }   // fewer panels left or less sheet area
-      bestRun = r; bestStrat = st; improvedAt = Date.now() - t0; dirty = true;
-      if (job.trace) job.trace.push([improvedAt, ...r.key]);
+      bestRun = r; bestStrat = st; improvedAt = Date.now() - t0; workAt = work; dirty = true;
+      if (job.trace) job.trace.push([improvedAt, work, ...r.key]);
     }
     if (progress && dirty && (lastSnap === 0 || Date.now() - lastSnap >= 1000)) {
       dirty = false; lastSnap = Date.now();
@@ -521,9 +555,14 @@ function optimise(job, progress){
        left over or the emptiest sheet gets emptier (equal: kept now and then, to move on); a sheet that empties is
        dropped. Each step is small, so thousands run in the time a full plan takes. */
     const DRAIN_P = job.drainP ?? 1, DRAIN_T = job.drainT ?? 0.002, maxStock = Math.max(...stocks.map(s => s.w * s.h));
+    /* Repeatable: a turn of the drain is a set number of steps (not a time), and it cools by the steps taken, so the same
+       job takes the same steps and gives the same plan on every run (the random numbers come from a fixed seed). Time
+       still decides when the search stops, so a much slower computer can stop earlier on the same path. */
+    const DRAIN_N = job.drainN ?? 24, DRAIN_COOL = job.drainCool ?? 4000;
+    let drainSteps = 0;
     let D = null;   // the drain's working plan, kept between turns while it is still built on the best plan
     const drain = () => {
-      const end = Math.min(t0 + limit, Date.now() + Math.max(200, Math.min(AUTO ? 1500 : Infinity, stopAt() * 0.04)));
+      const end = Math.min(t0 + limit, Date.now() + 5000), stepEnd = drainSteps + DRAIN_N;   // the 5 s only on very big jobs
       if (!D || D.base !== bestRun) {
         const sheets = [];
         bestRun.patterns.forEach(p => {
@@ -549,7 +588,8 @@ function optimise(job, progress){
         return b;
       };
       let changed = false;
-      while (Date.now() < end) {
+      while (drainSteps < stepEnd && Date.now() < end) {
+        drainSteps++; work++;
         const n = sheets.length, hasPool = pool.some(q => q > 0);
         if (!n || (n < 2 && !hasPool)) break;
         // one of the emptier sheets, and one or two others at random
@@ -578,7 +618,7 @@ function optimise(job, progress){
         }
         const newPool = areaOf(rest), newSq = out.reduce((a, o) => a + o.p.area * o.p.area, 0);
         // annealing: early on a slightly worse spread is taken now and then (to get out of a dead end), less so as time runs out
-        const temp = DRAIN_T * Math.pow(Math.max(0, 1 - (Date.now() - t0) / stopAt()), 2), d = (newSq - oldSq) / (maxStock * maxStock);
+        const temp = DRAIN_T * Math.pow(Math.max(0, 1 - drainSteps / DRAIN_COOL), 2), d = (newSq - oldSq) / (maxStock * maxStock);
         // same panels left over: less sheet area always wins, more never (sizes may differ); same area: the spread decides
         const oldStock = pick.reduce((a, j) => a + stocks[sheets[j].si].w * stocks[sheets[j].si].h, 0), newStock = out.reduce((a, o) => a + stocks[o.si].w * stocks[o.si].h, 0);
         const ok = newPool < oldPool - EPS || (newPool <= oldPool + EPS && (newStock < oldStock - EPS || (newStock <= oldStock + EPS &&
@@ -693,8 +733,8 @@ function optimise(job, progress){
       return r.row ?? -1;
     }));
     const s = stocks.find(x => x.i === p.stock);
-    const rc = recut(p.placed, s.W, s.H);
-    const offcuts = (rc ? rc.offcuts : p.free.concat(p.scrap || [])).filter(r => r.w > EPS && r.h > EPS).sort((a, b) => b.w * b.h - a.w * a.h);   // every leftover piece
+    const {rc, offs} = leftovers(p);
+    const offcuts = offs.slice().sort((a, b) => b.w * b.h - a.w * a.h);   // every leftover piece
     return {no: n + 1, stock: p.stock, sheetW: s.w, sheetH: s.h, count: p.count, area: p.area, yield: p.area / (s.w * s.h),
       placed: p.placed, offcuts, cuts: rc ? rc.cuts : p.cuts || [], marks: [...marks].map(([t, mm]) => ({t, marks: [...mm.values()]})), pieces, rows};
   });
