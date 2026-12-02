@@ -717,12 +717,65 @@ function optimise(job, progress){
     try { const r = solve(0, 0, W, H, placed); return {cuts: r.cuts, offcuts: r.offs}; } catch (e) { return null; }
   }
 
+  /* Each layout's arrangement, by the owner's offcut rules: among arrangements of the layout's own pieces whose reusable
+     offcut area is within 10% of the most any of them gives, the fewest reusable offcuts win, then the fewest cuts (cuts
+     in one straight line count once), then the most reusable area; the engine's own arrangement wins a tie. The others
+     come from a seeded random guillotine packing (a piece in a corner of a free piece, cut off across or along), so every
+     run gives the same plan. */
+  function packOnce(W, H, items, rnd){
+    const fit = Math.floor(rnd() * 3), split = Math.floor(rnd() * 4), noise = rnd() * 0.6;
+    const order = items.map(it => ({it, k: it.w * it.h * (1 + (rnd() - 0.5) * noise)})).sort((a, b) => b.k - a.k).map(x => x.it);
+    const free = [{x: 0, y: 0, w: W, h: H}], placed = [], cuts = [];
+    for (const it of order) {
+      let best = null;
+      free.forEach((f, fi) => (it.rot ? [0, 1] : [0]).forEach(o => {
+        const pw = o ? it.h : it.w, ph = o ? it.w : it.h; if (pw > f.w + EPS || ph > f.h + EPS) return;
+        const sc = fit === 0 ? Math.min(f.w - pw, f.h - ph) : fit === 1 ? f.w * f.h - pw * ph : rnd();
+        if (!best || sc < best.sc) best = {fi, f, pw, ph, o, sc};
+      }));
+      if (!best) return null;
+      const {f, pw, ph} = best; free.splice(best.fi, 1);
+      placed.push({t: it.t, x: f.x, y: f.y, w: pw, h: ph, r: best.o === 1});
+      const lw = f.w - pw, lh = f.h - ph;
+      const across = split === 0 ? true : split === 1 ? false : split === 2 ? lw < lh : rnd() < 0.5;
+      const cutY = (x0, x1) => { if (lh <= EPS) return; const c = Math.min(kerf, lh); cuts.push([x0, f.y + ph + c / 2, x1, f.y + ph + c / 2]); return c; };
+      const cutX = (y0, y1) => { if (lw <= EPS) return; const c = Math.min(kerf, lw); cuts.push([f.x + pw + c / 2, y0, f.x + pw + c / 2, y1]); return c; };
+      if (across) {
+        const c = cutY(f.x, f.x + f.w); if (c !== undefined && lh - c > EPS) free.push({x: f.x, y: f.y + ph + c, w: f.w, h: lh - c});
+        const c2 = cutX(f.y, f.y + ph); if (c2 !== undefined && lw - c2 > EPS) free.push({x: f.x + pw + c2, y: f.y, w: lw - c2, h: ph});
+      } else {
+        const c = cutX(f.y, f.y + f.h); if (c !== undefined && lw - c > EPS) free.push({x: f.x + pw + c, y: f.y, w: lw - c, h: f.h});
+        const c2 = cutY(f.x, f.x + pw); if (c2 !== undefined && lh - c2 > EPS) free.push({x: f.x, y: f.y + ph + c2, w: pw, h: lh - c2});
+      }
+    }
+    return {placed, cuts, offcuts: free.filter(o => o.w > EPS && o.h > EPS)};
+  }
+  function cutCount(cuts){
+    const m = new Map();
+    for (const [x1, y1, x2, y2] of cuts || []) { const v = Math.abs(x1 - x2) < 0.5, k = (v ? 'v' : 'h') + Math.round(v ? x1 : y1);
+      if (!m.has(k)) m.set(k, []); m.get(k).push(v ? [Math.min(y1, y2), Math.max(y1, y2)] : [Math.min(x1, x2), Math.max(x1, x2)]); }
+    let n = 0;
+    for (const l of m.values()) { l.sort((a, b) => a[0] - b[0]); let e = -Infinity; for (const [a, b] of l) { if (a > e + kerf + 0.5) n++; e = Math.max(e, b); } }
+    return n;
+  }
+  function arrange(p, s, cur){   // cur = {placed, cuts, offcuts}: the engine's arrangement
+    const items = p.placed.map(r => ({t: r.t, w: r.r ? r.h : r.w, h: r.r ? r.w : r.h, rot: !!(types[r.t] || {}).rot}));
+    let seed = 99991 + p.placed.length * 7919 + Math.round(s.W + s.H);
+    const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    const cands = [cur], t1 = Date.now();
+    for (let n = 0; n < 400 && Date.now() - t1 < 300; n++) { const a = packOnce(s.W, s.H, items, rnd); if (a) cands.push(a); }
+    const L = cands.map((a, k) => { const u = a.offcuts.filter(reusable); return {a, k, R: u.reduce((x, o) => x + o.w * o.h, 0), N: u.length, C: cutCount(a.cuts)}; });
+    const Rmax = Math.max(0, ...L.map(x => x.R));
+    return L.filter(x => x.R >= 0.9 * Rmax - 1e-6).sort((x, y) => x.N - y.N || x.C - y.C || y.R - x.R || x.k - y.k)[0].a;
+  }
   // result: patterns with the marks they carry (rows are handed out in order across the sheets)
   function result(){
   const queue = types.map(t => t.rows.map(r => ({...r})));
   const NONE = {mark: '', cust: '', row: -1};
   const takeMark = tid => { const q = queue[tid]; while (q.length && q[0].qty <= 0) q.shift(); if (!q.length) return NONE; q[0].qty--; return q[0]; };
-  const patterns = (bestRun ? bestRun.patterns : []).map((p, n) => {
+  const patterns = (bestRun ? bestRun.patterns : []).map((p0, n) => {
+    const s = stocks.find(x => x.i === p0.stock), {rc, offs} = leftovers(p0);
+    const arr = arrange(p0, s, {placed: p0.placed, cuts: rc ? rc.cuts : p0.cuts || [], offcuts: offs}), p = {...p0, placed: arr.placed};
     const marks = new Map();   // type id -> Map(mark+customer -> {mark, cust, pcs}) over all the pattern's sheets
     const pieces = p.placed.map(() => undefined);   // per placed piece: {mark, cust} when every copy of the sheet has the same, else null
     const rows = [];   // per copy of the sheet: the job.panels row of each placed piece (-1 = none), for labels
@@ -732,11 +785,9 @@ function optimise(job, progress){
       const was = pieces[i]; pieces[i] = was === undefined ? {mark: r.mark, cust: r.cust} : was && was.mark === r.mark && was.cust === r.cust ? was : null;
       return r.row ?? -1;
     }));
-    const s = stocks.find(x => x.i === p.stock);
-    const {rc, offs} = leftovers(p);
-    const offcuts = offs.slice().sort((a, b) => b.w * b.h - a.w * a.h);   // every leftover piece
+    const offcuts = arr.offcuts.slice().sort((a, b) => b.w * b.h - a.w * a.h);   // every leftover piece
     return {no: n + 1, stock: p.stock, sheetW: s.w, sheetH: s.h, count: p.count, area: p.area, yield: p.area / (s.w * s.h),
-      placed: p.placed, offcuts, cuts: rc ? rc.cuts : p.cuts || [], marks: [...marks].map(([t, mm]) => ({t, marks: [...mm.values()]})), pieces, rows};
+      placed: p.placed, offcuts, cuts: arr.cuts, marks: [...marks].map(([t, mm]) => ({t, marks: [...mm.values()]})), pieces, rows};
   });
   const unplaced = [];
   unfit.forEach(t => unplaced.push({t: t.id, qty: t.qty, reason: 'too big for the sheets'}));
