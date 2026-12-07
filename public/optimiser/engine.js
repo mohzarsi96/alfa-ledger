@@ -559,6 +559,13 @@ function optimise(job, progress){
        job takes the same steps and gives the same plan on every run (the random numbers come from a fixed seed). Time
        still decides when the search stops, so a much slower computer can stop earlier on the same path. */
     const DRAIN_N = job.drainN ?? 24, DRAIN_COOL = job.drainCool ?? 4000;
+    /* With more than one stock size, sheet-by-sheet packing takes whichever size gives the fuller next sheet, and a drain
+       step (2 or 3 sheets) can never trade one size for another without more sheet area, so a plan can settle on too
+       many sheets of a size that suits the panels less well (45 + 86 sheets where 36 + 93 is less glass). A conversion
+       step, CONV_P of the drain's steps: several sheets of one size (and now and then one or two of another) are packed
+       again on as many sheets of the other size as fit in the same sheet area, the rest on the first size; kept when
+       every panel still fits (sheet area the same or less), so the mix of sizes can wander to one that drains further. */
+    const CONV_P = job.convP ?? 0.15, CONV_K = job.convK ?? 8;
     let drainSteps = 0;
     let D = null;   // the drain's working plan, kept between turns while it is still built on the best plan
     const drain = () => {
@@ -588,12 +595,49 @@ function optimise(job, progress){
         return b;
       };
       let changed = false;
+      const fill = sh => sh.p.area / (stocks[sh.si].w * stocks[sh.si].h);   // emptiest by how full it is (sizes may differ)
+      const SA = stocks.map(x => x.w * x.h);
+      const convert = () => {
+        const by = stocks.map(() => []); sheets.forEach((sh, i) => by[sh.si].push(i));
+        const from = stocks.map((x, i) => i).filter(i => by[i].length >= 2);
+        if (!from.length) return false;
+        const a = from[Math.floor(rnd() * from.length)];
+        const tos = stocks.map((x, i) => i).filter(i => i !== a);
+        const b = tos[Math.floor(rnd() * tos.length)];
+        // sheets of size a, the emptier more often; now and then one or two of size b with them
+        const fa = by[a].slice().sort((x, y) => fill(sheets[x]) - fill(sheets[y]));
+        const ka = Math.min(fa.length, 2 + Math.floor(rnd() * (CONV_K - 1)));
+        const pick = new Set();
+        for (let g = 0; pick.size < ka && g < 100; g++) pick.add(fa[Math.floor(Math.pow(rnd(), 2) * fa.length)]);
+        if (by[b].length && rnd() < 0.5) { const nb = 1 + Math.floor(rnd() * 2); for (let g = 0; g < 20 && pick.size < ka + nb; g++) pick.add(by[b][Math.floor(rnd() * by[b].length)]); }
+        const P = [...pick], left = pool.slice(), avail = sLeft.slice();
+        let T = 0, pb = 0;
+        for (const j of P) { for (const [t, c] of sheets[j].p.cnt) left[t] += c; avail[sheets[j].si]++; T += SA[sheets[j].si]; if (sheets[j].si === b) pb++; }
+        const nb = Math.min(avail[b], Math.floor((T + EPS) / SA[b]));
+        if (nb <= pb) return false;   // no more sheets of size b than before: not a conversion
+        const na = Math.min(avail[a], Math.floor((T - nb * SA[b] + EPS) / SA[a]));
+        const slots = Array(nb).fill(b).concat(Array(na).fill(a)), out = [];
+        let rest = left;
+        for (const si of slots) {
+          if (!rest.some(q => q > 0)) break;
+          const q = fullest(si, rest); if (!q) continue;
+          out.push({si, p: q}); rest = rest.slice(); for (const [t, c] of q.cnt) rest[t] -= c;
+        }
+        const oldPool = areaOf(pool), newPool = areaOf(rest);
+        if (newPool > oldPool + EPS) return false;   // every panel must still fit
+        for (const j of P.sort((x, y) => y - x)) sheets.splice(j, 1);
+        sheets.push(...out);
+        for (let i = 0; i < pool.length; i++) pool[i] = rest[i];
+        for (const o of out) avail[o.si]--;
+        for (let i = 0; i < sLeft.length; i++) sLeft[i] = avail[i];
+        return true;
+      };
       while (drainSteps < stepEnd && Date.now() < end) {
         drainSteps++; work++;
         const n = sheets.length, hasPool = pool.some(q => q > 0);
         if (!n || (n < 2 && !hasPool)) break;
+        if (stocks.length > 1 && rnd() < CONV_P) { if (convert()) changed = true; continue; }
         // one of the emptier sheets, and one or two others at random
-        const fill = sh => sh.p.area / (stocks[sh.si].w * stocks[sh.si].h);   // emptiest by how full it is (sizes may differ)
         const asc = sheets.map((sh, i) => i).sort((a, b) => fill(sheets[a]) - fill(sheets[b]));
         const pick = [asc[Math.floor(Math.pow(rnd(), 3) * n)]];
         const k = Math.min(n, rnd() < 0.5 ? 2 : 3);
