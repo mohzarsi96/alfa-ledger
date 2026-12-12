@@ -442,8 +442,9 @@ function optimise(job, progress){
   let work = 0, workAt = 0;
   const atBound = () => bestRun && !bestRun.key[0] && bestRun.key[1] <= LB * (1 + 1e-9) + EPS;
   // when Auto would stop if nothing better turns up
-  const stopAt = () => !AUTO ? limit : Math.min(limit, atBound() ? improvedAt + 1000
-    : Math.max(AUTO_MIN, sheetsAt + (bestRun && bestRun.key[0] ? 2 : 1) * Math.max(AUTO_G, AUTO_F * sheetsAt), improvedAt + AUTO_G2));   // panels still left over: wait twice as long
+  // panels still left over (not enough sheets): Auto keeps on to its maximum time, a plan that fits them is worth the wait
+  const stopAt = () => !AUTO ? limit : Math.min(limit, atBound() ? improvedAt + 1000 : bestRun && bestRun.key[0] ? limit
+    : Math.max(AUTO_MIN, sheetsAt + Math.max(AUTO_G, AUTO_F * sheetsAt), improvedAt + AUTO_G2));
   const report = o => progress({...o, lb: LB, lbSheets: LB_N, cap: limit, auto: AUTO, stopAt: stopAt()});
   const over = () => {
     const t = Date.now() - t0;
@@ -554,7 +555,7 @@ function optimise(job, progress){
        sheet are packed again: the first as full as it can be, then the rest on the second. Kept when fewer panels are
        left over or the emptiest sheet gets emptier (equal: kept now and then, to move on); a sheet that empties is
        dropped. Each step is small, so thousands run in the time a full plan takes. */
-    const DRAIN_P = job.drainP ?? 1, DRAIN_T = job.drainT ?? 0.002, maxStock = Math.max(...stocks.map(s => s.w * s.h));
+    const DRAIN_P = job.drainP ?? 1, DRAIN_P2 = job.drainP2 ?? 0.5, DRAIN_STALL = job.drainStall ?? 500, DRAIN_T = job.drainT ?? 0.002, maxStock = Math.max(...stocks.map(s => s.w * s.h));
     /* Repeatable: a turn of the drain is a set number of steps (not a time), and it cools by the steps taken, so the same
        job takes the same steps and gives the same plan on every run (the random numbers come from a fixed seed). Time
        still decides when the search stops, so a much slower computer can stop earlier on the same path. */
@@ -691,9 +692,12 @@ function optimise(job, progress){
     let turn = 0;
     while (!over()) {
       // the drain pays off on jobs of mostly one-off sheets (many sizes, few of each); where patterns repeat, value
-      // correction and repack do better and the drain would only break the repeats up
+      // correction and repack do better and the drain would only break the repeats up. While panels are left over, or when
+      // the drain has gone DRAIN_STALL steps without a better plan, only half the turns drain: it moves 2 or 3 sheets at a
+      // time, and a plan that needs other company for its hardest panels (two long panels side by side waste a strip on
+      // several sheets) comes from whole new plans
       const sheetsN = bestRun ? bestRun.patterns.reduce((a, p) => a + p.count, 0) : 0;
-      if (bestRun && sheetsN <= 1.5 * bestRun.patterns.length && rnd() < DRAIN_P) { drain(); continue; }
+      if (bestRun && sheetsN <= 1.5 * bestRun.patterns.length && rnd() < (bestRun.key[0] || work - workAt > DRAIN_STALL ? DRAIN_P2 : DRAIN_P)) { drain(); continue; }
       if (bestRun && rnd() < REPACK_P) { repack(); continue; }
       if (turn % 4 !== 3) { turn++; svc(); continue; }
       if (turn++ % 8 === 7) {
