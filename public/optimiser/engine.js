@@ -341,6 +341,67 @@ function optimise(job, progress){
     return {placed, cnt, area, free, cuts, scrap};
   }
 
+  /* Anchored sheet (as Optima lays out the big panels): panel type t goes in the corner as a strip of its own, the full
+     height of the sheet (dir 'v': cut along at its width) or the full width (dir 'h': cut across at its height), and the
+     rest of the sheet beside it is filled as tightly as the strategies given can, then the space beside the panel in its
+     strip. So a long panel gets company that fills the sheet, not a second long panel and a strip nothing fits. */
+  function anchorSheet(s, left, t, o, dir, tries){
+    const pw = o ? t.h : t.w, ph = o ? t.w : t.h;
+    if (pw > s.W + EPS || ph > s.H + EPS || left[t.id] <= 0) return null;
+    const cx = Math.min(kerf, s.W - pw), cy = Math.min(kerf, s.H - ph);
+    const rem = left.slice(); rem[t.id]--;
+    const placed = [{t: t.id, x: 0, y: 0, w: pw, h: ph, r: !!o}], cuts = [], free = [], scrap = [], cnt = new Map([[t.id, 1]]);
+    let area = pw * ph;
+    // the rest of the sheet beside the strip, and the space beside the panel in its strip
+    const sub = dir === 'v' ? {x: pw + cx, y: 0, w: s.W - pw - cx, h: s.H} : {x: 0, y: ph + cy, w: s.W, h: s.H - ph - cy};
+    const side = dir === 'v' ? {x: 0, y: ph + cy, w: pw, h: s.H - ph - cy} : {x: pw + cx, y: 0, w: s.W - pw - cx, h: ph};
+    if (dir === 'v') { if (s.W - pw > EPS) cuts.push([pw + cx / 2, 0, pw + cx / 2, s.H]); if (s.H - ph > EPS) cuts.push([0, ph + cy / 2, pw, ph + cy / 2]); }
+    else { if (s.H - ph > EPS) cuts.push([0, ph + cy / 2, s.W, ph + cy / 2]); if (s.W - pw > EPS) cuts.push([pw + cx / 2, 0, pw + cx / 2, ph]); }
+    const keep = r => { if (r.w > EPS && r.h > EPS) (r.w >= minDim - EPS && r.h >= minDim - EPS ? free : scrap).push(r); };
+    if (sub.w >= minDim - EPS && sub.h >= minDim - EPS && rem.some(q => q > 0)) {
+      const ss = {...s, W: sub.w, H: sub.h};
+      let b = null;
+      for (const [st, ord] of tries) { const q = packSheet(ss, rem, st, ord); if (q.placed.length && (!b || q.area > b.area + EPS)) b = q; }
+      if (b) {
+        for (const q of b.placed) placed.push({...q, x: q.x + sub.x, y: q.y + sub.y});
+        for (const c of b.cuts) cuts.push([c[0] + sub.x, c[1] + sub.y, c[2] + sub.x, c[3] + sub.y]);
+        for (const r of b.free) free.push({...r, x: r.x + sub.x, y: r.y + sub.y});
+        for (const r of b.scrap) scrap.push({...r, x: r.x + sub.x, y: r.y + sub.y});
+        for (const [id, c] of b.cnt) { rem[id] -= c; cnt.set(id, (cnt.get(id) || 0) + c); }
+        area += b.area;
+      } else keep(sub);
+    } else keep(sub);
+    keep(side);
+    if (REFILL && free.length && rem.some(q => q > 0)) return packSheet(s, null, REFILL, BY_AREA, {free, placed, cnt, rem, cuts, scrap, area});
+    return {placed, cnt, area, free, cuts, scrap};
+  }
+  // one plan, anchored: every sheet starts with the biggest panel left (now and then one of the next few, noise > 0) on
+  // the stock and in the strip that gives the fullest sheet
+  function runAnchored(tries, noise, rnd, deadline){
+    VAL = null;
+    const rem = types.map(t => unfit.includes(t) ? 0 : t.qty), sLeft = stocks.map(s => s.qty), patterns = [];
+    while (rem.some(q => q > 0)) {
+      if (deadline && Date.now() > deadline) return null;
+      const big = live.filter(t => rem[t.id] > 0).map(t => [t, t.w * t.h * (1 + (noise ? (rnd() - 0.5) * noise : 0))]).sort((a, b) => b[1] - a[1]);
+      if (!big.length) break;
+      let pick = null;
+      for (const [t] of big.slice(0, noise ? 2 : 1)) {
+        stocks.forEach((s, si) => {
+          if (sLeft[si] <= 0) return;
+          for (let o = 0; o < (t.rot ? 2 : 1); o++) for (const dir of ['v', 'h']) {
+            const p = anchorSheet(s, rem, t, o, dir, tries); if (!p) continue;
+            const y = p.area / (s.w * s.h);
+            if (!pick || y > pick.y + 1e-9) pick = {s, si, p, y};
+          }
+        });
+        if (pick) break;
+      }
+      if (!pick) break;
+      commit(pick, rem, sLeft, patterns);
+    }
+    return {patterns, rem, key: keyOf(patterns, rem)};
+  }
+
   // one plan: sheet after sheet, each packed with every [strategy, order] given (one = a plain run; several = the best
   // sheet of all of them each time), on every stock size left; the highest-yield sheet wins and is repeated.
   function run(strat, order, mix, deadline, vals, start){   // past the deadline a run gives up (null); vals = value-correction pass
@@ -387,8 +448,9 @@ function optimise(job, progress){
 
   const better = (a, b) => { for (let i = 0; i < a.length; i++) { if (a[i] < b[i] - 1e-6) return true; if (a[i] > b[i] + 1e-6) return false; } return false; };
   /* Reusable offcuts: leftovers of at least offcutMin (default 9 x 12 in, the size the app labels), as the finished
-     layout cuts them (recut below). On the same panels left over and the same sheet area, the plan with more reusable
-     offcut area wins, then the one with the biggest single offcut; only then the rest of the key. Worked out only on
+     layout cuts them (recut below). On the same panels left over and the same sheet area, the plan with the biggest single
+     offcut wins (as Optima: the spare glass in one piece on the last sheet, not a strip beside the panels on several
+     sheets), then the one with more reusable offcut area; only then the rest of the key. Worked out only on
      such ties, and once per sheet layout. */
   const OFF_MIN = (() => { const m = job.offcutMin, a = m ? Math.min(+m.w, +m.h) : 228.6, b = m ? Math.max(+m.w, +m.h) : 304.8;
     return a > 0 && b > 0 ? [a, b] : [228.6, 304.8]; })();
@@ -409,11 +471,11 @@ function optimise(job, progress){
     }
     return r.reuse;
   };
-  // is plan a better than plan b: panels left over, sheet area, then reusable offcuts (total, biggest), then the rest
+  // is plan a better than plan b: panels left over, sheet area, then reusable offcuts (biggest, total), then the rest
   const wins = (a, b) => {
     for (let i = 0; i < 2; i++) { if (a.key[i] < b.key[i] - 1e-6) return true; if (a.key[i] > b.key[i] + 1e-6) return false; }
     const ra = reuseOf(a), rb = reuseOf(b);
-    for (let i = 0; i < 2; i++) { if (ra[i] > rb[i] + 1) return true; if (ra[i] < rb[i] - 1) return false; }   // mm²
+    for (const i of [1, 0]) { if (ra[i] > rb[i] + 1) return true; if (ra[i] < rb[i] - 1) return false; }   // mm²: biggest, then total
     return better(a.key.slice(2), b.key.slice(2));
   };
 
@@ -487,6 +549,12 @@ function optimise(job, progress){
     const shuffled = () => { const noise = 0.1 + rnd() * 0.6, keyOf = new Map(live.map(t => [t.id, t.w * t.h * (1 + (rnd() - 0.5) * noise)]));
       return live.slice().sort((a, b) => keyOf.get(b.id) - keyOf.get(a.id)); };
     const randStrat = () => ({mode: 'order', sort: 'random', fit: fits[Math.floor(rnd() * 3)], split: splits[Math.floor(rnd() * 4)]});
+    /* anchored plans (anchorSheet): while panels are left over or the search has gone DRAIN_STALL steps without a better
+       plan, ANCHOR_P of the turns, with a little noise in the order. Not straight off: a good plan from the usual steps
+       drains further, and an anchored one taken first can settle the search on more sheet area. */
+    const ANCHOR_P = job.anchorP ?? 0.1;
+    const anchorTries = () => noStrip(STRIPS).concat(['area', 'side', 'height'].map(k => [{mode: 'order', fit: fits[Math.floor(rnd() * 3)], split: splits[Math.floor(rnd() * 4)]}, live.slice().sort(SORTS[k])]));
+    const anchor = noise => { const r = runAnchored(anchorTries(), noise, rnd, t0 + limit); if (r) consider(r, {mode: 'anchor', noise}); };
     /* value correction (sequential value correction, as glass optimisers do): sheet after sheet is packed to the
        highest value per area; after each plan, pieces that sat on poorly used sheets are worth more, so the next plan
        places them earlier and in better company. Each pass packs every sheet with the strip packers (two randomised)
@@ -698,6 +766,7 @@ function optimise(job, progress){
       // several sheets) comes from whole new plans
       const sheetsN = bestRun ? bestRun.patterns.reduce((a, p) => a + p.count, 0) : 0;
       if (bestRun && sheetsN <= 1.5 * bestRun.patterns.length && rnd() < (bestRun.key[0] || work - workAt > DRAIN_STALL ? DRAIN_P2 : DRAIN_P)) { drain(); continue; }
+      if ((!bestRun || bestRun.key[0] || work - workAt > DRAIN_STALL) && rnd() < ANCHOR_P) { anchor(0.3); continue; }
       if (bestRun && rnd() < REPACK_P) { repack(); continue; }
       if (turn % 4 !== 3) { turn++; svc(); continue; }
       if (turn++ % 8 === 7) {
